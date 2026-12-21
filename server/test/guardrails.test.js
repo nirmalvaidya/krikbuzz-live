@@ -60,3 +60,11 @@ test('rate limiter: 5 per 10 seconds, sliding', async () => {
   assert.ok((await rl.hit('other', t0 + 5)).ok, 'per-user');
   assert.ok((await rl.hit('u', t0 + 10_001)).ok, 'window slides');
 });
+
+test('number words are checked too: "third over" is rejected unless 3 is in the facts', () => {
+  const facts = numbersInData({ over: '2.4', runsOffBat: 6, score: '34/1' });
+  assert.ok(!onlyGroundedNumbers('Massive six, in the third over!', facts), '"third" = 3 is not in the facts');
+  assert.ok(onlyGroundedNumbers('SIX! Into the stands, 34/1 now.', facts), '"six" = 6 is grounded');
+  assert.ok(onlyGroundedNumbers('One of the shots of the day.', facts), '"one" is ignored on purpose');
+  assert.ok(!onlyGroundedNumbers('His fifth six of the night', facts), '"fifth" = 5 not in facts');
+});

@@ -133,8 +133,26 @@ export function parseJSONLoose(text) {
 
 // ---------- Number guardrail, shared by commentary, Ask and summaries ----------
 
-/** Every number that appears in a piece of text, e.g. "47/2 in 6.3 ov, RR 7.23" -> [47, 2, 6.3, 7.23] */
+// Number words count as numbers too, so "in the third over" can't sneak past a digits-only check.
+// "one"/"first" are left out: they're everyday English ("one of the best", "first ball") and would
+// cause false refusals; "four"/"six" are kept and are allowed whenever the facts contain 4 / 6.
+const NUMBER_WORDS = {
+  two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  twenty: 20, thirty: 30, forty: 40, fifty: 50, hundred: 100, century: 100,
+  second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10,
+};
+const WORD_RE = new RegExp(`\\b(${Object.keys(NUMBER_WORDS).join('|')})\\b`, 'gi');
+
+/** Every number in a piece of text, digits and number words: "47/2, third over" -> [47, 2, 3] */
 export function numbersIn(text) {
+  const str = String(text);
+  const digits = (str.match(/\d+(?:\.\d+)?/g) || []).map(Number);
+  const words = (str.match(WORD_RE) || []).map((w) => NUMBER_WORDS[w.toLowerCase()]);
+  return [...digits, ...words];
+}
+
+/** Only digits; used to collect the numbers present in the facts. */
+function digitsIn(text) {
   return (String(text).match(/\d+(?:\.\d+)?/g) || []).map(Number);
 }
 
@@ -142,7 +160,7 @@ export function numbersIn(text) {
 export function numbersInData(value, out = new Set()) {
   if (value === null || value === undefined) return out;
   if (typeof value === 'number') { out.add(value); return out; }
-  if (typeof value === 'string') { for (const n of numbersIn(value)) out.add(n); return out; }
+  if (typeof value === 'string') { for (const n of digitsIn(value)) out.add(n); return out; }
   if (Array.isArray(value)) { for (const v of value) numbersInData(v, out); return out; }
   if (typeof value === 'object') { for (const v of Object.values(value)) numbersInData(v, out); }
   return out;
