@@ -1,0 +1,152 @@
+// Thin LLM client. Providers: "groq" and "openai" (any OpenAI-compatible API, e.g. OpenRouter),
+// "gemini" (REST, no SDK), "mock" (deterministic, for tests), "none" (every AI feature falls
+// back to its rule-based path).
+//
+// A circuit breaker protects the live feed: after a 429/5xx the provider is skipped for a
+// cool-down, and callers use their fallbacks instead of queueing up behind a failing API.
+import { config } from '../config.js';
+
+let mockImpl = null;
+/** Tests inject a function (kind, prompt) => string. */
+export function setMockLLM(fn) { mockImpl = fn; }
+
+const breaker = { openUntil: 0, failures: 0 };
+export const llmStats = { calls: 0, failures: 0, skipped: 0 };
+
+export function llmAvailable() {
+  if (config.llm.provider === 'mock') return true;
+  const p = config.llm.provider;
+  const hasKey = (p === 'gemini' && config.llm.geminiKey) || (p === 'groq' && config.llm.groqKey)
+    || (p === 'openai' && config.llm.openaiKey && config.llm.openaiModel);
+  if (!hasKey) return false;
+  return Date.now() >= breaker.openUntil;
+}
+
+export class LLMBlockedError extends Error {
+  constructor(reason) { super(`blocked by provider safety filter: ${reason}`); this.blocked = true; }
+}
+
+/**
+ * Generate JSON. `system` = instructions, `user` = data. Returns the parsed object.
+ * Throws on network error, timeout, bad JSON, or provider safety block (LLMBlockedError).
+ */
+export async function generateJSON({ kind, system, user, temperature = 0.4, maxTokens = 400 }) {
+  if (!llmAvailable()) { llmStats.skipped += 1; throw new Error('LLM unavailable'); }
+  llmStats.calls += 1;
+  try {
+    const args = { system, user, temperature, maxTokens };
+    const p = config.llm.provider;
+    const text = p === 'mock' ? await mockImpl?.(kind, { system, user })
+      : p === 'groq' ? await openaiCompatible({ ...args, baseUrl: 'https://api.groq.com/openai/v1', key: config.llm.groqKey, model: config.llm.groqModel })
+        : p === 'openai' ? await openaiCompatible({ ...args, baseUrl: config.llm.openaiBaseUrl, key: config.llm.openaiKey, model: config.llm.openaiModel })
+          : await gemini(args);
+    const out = parseJSONLoose(text);
+    breaker.failures = 0;
+    return out;
+  } catch (err) {
+    if (!err.blocked) {
+      llmStats.failures += 1;
+      breaker.failures += 1;
+      if (err.status === 429 || err.status >= 500 || breaker.failures >= 3) {
+        // Back off: 30 s, then 60 s, ... capped at 5 min.
+        breaker.openUntil = Date.now() + Math.min(300_000, 30_000 * breaker.failures);
+      }
+    }
+    throw err;
+  }
+}
+
+/** OpenAI-style /chat/completions (Groq, OpenRouter, ...), JSON mode. */
+async function openaiCompatible({ system, user, temperature, maxTokens, baseUrl, key, model }) {
+  const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    signal: AbortSignal.timeout(config.llm.timeoutMs),
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_tokens: maxTokens,
+      response_format: { type: 'json_object' },
+      messages: [
+        // JSON mode requires the word "JSON" in the prompt; our system prompts already ask for JSON.
+        { role: 'system', content: system },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const err = new Error(`${config.llm.provider} HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const data = await res.json();
+  const choice = data.choices?.[0];
+  if (choice?.finish_reason === 'content_filter') throw new LLMBlockedError('content_filter');
+  const text = choice?.message?.content || '';
+  if (!text) throw new Error(`${config.llm.provider} returned no text`);
+  return text;
+}
+
+async function gemini({ system, user, temperature, maxTokens }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.llm.geminiModel)}:generateContent`;
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-goog-api-key': config.llm.geminiKey },
+    signal: AbortSignal.timeout(config.llm.timeoutMs),
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: 'user', parts: [{ text: user }] }],
+      generationConfig: {
+        temperature,
+        maxOutputTokens: maxTokens,
+        responseMimeType: 'application/json',
+        // Newer "thinking" models spend output tokens on reasoning; GEMINI_THINKING_BUDGET=0 turns it off.
+        ...(process.env.GEMINI_THINKING_BUDGET !== undefined && process.env.GEMINI_THINKING_BUDGET !== ''
+          ? { thinkingConfig: { thinkingBudget: Number(process.env.GEMINI_THINKING_BUDGET) } } : {}),
+      },
+    }),
+  });
+  if (!res.ok) {
+    const err = new Error(`gemini HTTP ${res.status}`);
+    err.status = res.status;
+    throw err;
+  }
+  const data = await res.json();
+  if (data.promptFeedback?.blockReason) throw new LLMBlockedError(data.promptFeedback.blockReason);
+  const cand = data.candidates?.[0];
+  if (cand?.finishReason === 'SAFETY' || cand?.finishReason === 'PROHIBITED_CONTENT') throw new LLMBlockedError(cand.finishReason);
+  const text = cand?.content?.parts?.map((p) => p.text || '').join('') || '';
+  if (!text) throw new Error('gemini returned no text');
+  return text;
+}
+
+export function parseJSONLoose(text) {
+  if (typeof text !== 'string') return text;
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+  return JSON.parse(cleaned);
+}
+
+// ---------- Number guardrail, shared by commentary, Ask and summaries ----------
+
+/** Every number that appears in a piece of text, e.g. "47/2 in 6.3 ov, RR 7.23" -> [47, 2, 6.3, 7.23] */
+export function numbersIn(text) {
+  return (String(text).match(/\d+(?:\.\d+)?/g) || []).map(Number);
+}
+
+/** Collect every number present anywhere in a JSON value (keys ignored; numeric strings split). */
+export function numbersInData(value, out = new Set()) {
+  if (value === null || value === undefined) return out;
+  if (typeof value === 'number') { out.add(value); return out; }
+  if (typeof value === 'string') { for (const n of numbersIn(value)) out.add(n); return out; }
+  if (Array.isArray(value)) { for (const v of value) numbersInData(v, out); return out; }
+  if (typeof value === 'object') { for (const v of Object.values(value)) numbersInData(v, out); }
+  return out;
+}
+
+/**
+ * True if every number in `text` is present in `allowed`. Small ordinals 1-11 (e.g. "1st",
+ * "No. 3 batter") are NOT whitelisted — we prefer a false refusal to an invented stat.
+ */
+export function onlyGroundedNumbers(text, allowed) {
+  return numbersIn(text).every((n) => allowed.has(n));
+}

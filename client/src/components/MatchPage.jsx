@@ -1,0 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
+import { useMatch } from '../useMatch.js';
+import { useAuth } from '../App.jsx';
+import Scoreboard from './Scoreboard.jsx';
+import Feed from './Feed.jsx';
+import Scorecard from './Scorecard.jsx';
+import Predict from './Predict.jsx';
+import Chat from './Chat.jsx';
+import Ask from './Ask.jsx';
+import Leaderboard from './Leaderboard.jsx';
+import AdminPanel from './AdminPanel.jsx';
+
+const TABS = [
+  { id: 'live', label: 'Live' },
+  { id: 'card', label: 'Scorecard' },
+  { id: 'predict', label: 'Predict' },
+  { id: 'chat', label: 'Chat' },
+  { id: 'ask', label: 'Ask' },
+  { id: 'board', label: 'Leaders' },
+];
+
+export default function MatchPage({ matchId }) {
+  const { state, refreshScorecard, refreshLeaderboard } = useMatch(matchId);
+  const { user } = useAuth();
+  const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'live'));
+  const tabRefs = useRef({});
+
+  useEffect(() => { history.replaceState(null, '', `#${tab}`); }, [tab]);
+
+  // Keep the full scorecard fresh while it's on screen (balls carry only the compact score).
+  useEffect(() => {
+    if (tab !== 'card' && tab !== 'live') return;
+    refreshScorecard();
+  }, [tab, state.lastSeq, refreshScorecard]);
+  useEffect(() => { if (tab === 'board') refreshLeaderboard(); }, [tab, refreshLeaderboard, user]);
+
+  if (state.status === 'loading') {
+    return <div aria-busy="true" aria-label="Loading match"><div className="skeleton score-skel" /><div className="skeleton tall" /><div className="skeleton tall" /></div>;
+  }
+  if (state.status === 'error' && !state.match) {
+    return <div className="state error" role="alert"><p>{state.error}</p><button className="btn" onClick={() => location.reload()}>Try again</button></div>;
+  }
+
+  // Roving tabindex + arrow keys (WAI-ARIA tabs pattern).
+  const onKey = (e) => {
+    const i = TABS.findIndex((t) => t.id === tab);
+    let j = null;
+    if (e.key === 'ArrowRight') j = (i + 1) % TABS.length;
+    if (e.key === 'ArrowLeft') j = (i - 1 + TABS.length) % TABS.length;
+    if (e.key === 'Home') j = 0;
+    if (e.key === 'End') j = TABS.length - 1;
+    if (j !== null) { e.preventDefault(); setTab(TABS[j].id); tabRefs.current[TABS[j].id]?.focus(); }
+  };
+
+  return (
+    <div className="match">
+      <Scoreboard state={state} />
+      <Announcer event={state.lastEvent} score={state.score} />
+      <div role="tablist" aria-label="Match sections" className="tabs" onKeyDown={onKey}>
+        {TABS.map((t) => (
+          <button key={t.id} role="tab" id={`tab-${t.id}`} aria-controls={`panel-${t.id}`} aria-selected={tab === t.id}
+            tabIndex={tab === t.id ? 0 : -1} ref={(el) => { tabRefs.current[t.id] = el; }} onClick={() => setTab(t.id)}>
+            {t.label}
+            {t.id === 'chat' && state.chat.length > 0 && tab !== 'chat' && <span className="dot" aria-hidden="true" />}
+          </button>
+        ))}
+      </div>
+      <section role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel" tabIndex={0}>
+        {tab === 'live' && (
+          <>
+            {user?.role === 'admin' && <AdminPanel matchId={matchId} />}
+            <Summaries summaries={state.summaries} />
+            <Feed state={state} />
+          </>
+        )}
+        {tab === 'card' && <Scorecard card={state.scorecard} />}
+        {tab === 'predict' && <Predict matchId={matchId} state={state} />}
+        {tab === 'chat' && <Chat matchId={matchId} messages={state.chat} />}
+        {tab === 'ask' && <Ask matchId={matchId} />}
+        {tab === 'board' && <Leaderboard data={state.leaderboard} />}
+      </section>
+    </div>
+  );
+}
+
+/** Announces only notable moments to screen readers (every ball every 2.5 s would be noise). */
+function Announcer({ event, score }) {
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    if (!event) return;
+    const s = score ? `${score.battingTeam} ${score.runs} for ${score.wickets}, ${score.overs} overs.` : '';
+    if (event.isWicket) setMsg(`Wicket! ${event.dismissed} out, ${event.wicketKind}. ${s}`);
+    else if (event.runsBat === 6) setMsg(`Six by ${event.batter}. ${s}`);
+    else if (event.runsBat === 4) setMsg(`Four by ${event.batter}. ${s}`);
+  }, [event, score]);
+  return <div className="sr-only" aria-live="polite" aria-atomic="true">{msg}</div>;
+}
+
+function Summaries({ summaries }) {
+  if (!summaries?.length) return null;
+  const s = summaries[0];
+  return (
+    <article className="card summary" aria-labelledby="sum-title">
+      <h2 id="sum-title">Innings {s.innings} summary <span className="muted small">· game {s.game}</span>
+        <span className={`src ${s.source}`}>{s.source === 'ai' ? 'AI · fact-checked' : 'From scorecard'}</span></h2>
+      <p>{s.summary}</p>
+      <ol className="highlights">{(s.highlights || []).map((h, i) => <li key={i}>{h}</li>)}</ol>
+    </article>
+  );
+}

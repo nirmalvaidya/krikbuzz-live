@@ -1,0 +1,33 @@
+# Render Blueprint: one web service = API + WebSocket hub + built React app.
+# Postgres is external (Neon) because Render's free Postgres expires after 30 days.
+services:
+  - type: web
+    name: krikbuzz-live
+    runtime: node
+    plan: free            # use "starter" to avoid the free tier's 15-minute spin-down
+    buildCommand: npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_FAN_EMAIL
+        sync: false
+      - key: DEMO_FAN_PASSWORD
+        sync: false
+      - key: IDLE_PAUSE_MS
+        value: "600000"
+      - key: SIM_INTERVAL_MS
+        value: "2500"
