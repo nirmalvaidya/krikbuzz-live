@@ -24,6 +24,9 @@ export function openOverFor(state, startedOver, oversPerInnings) {
   return { game: state.game, innings, over };
 }
 
+/** Wait until the next tick: the interval minus however long this tick took (never negative). */
+export const nextDelay = (intervalMs, elapsedMs) => Math.max(0, intervalMs - elapsedMs);
+
 export class SimRunner {
   /**
    * hooks: onBall(ball, score), onOverComplete(evt), onInningsComplete(evt)
@@ -70,10 +73,13 @@ export class SimRunner {
     this.timers.clear();
   }
 
-  schedule(matchId) {
+  // The interval is measured from the START of each tick, so time spent saving a ball
+  // (DB round trips) doesn't push every following ball later.
+  schedule(matchId, delay = null) {
     const ms = this.intervals.get(matchId) || config.simulator.intervalMs;
     const t = setTimeout(async () => {
       if (!this.active) return;
+      const started = Date.now();
       try {
         const idle = await isIdle(this.connections());
         if (idle !== this.paused) console.log(`[sim] ${idle ? 'idle: pausing' : 'activity: resuming'} ${matchId}`);
@@ -82,8 +88,8 @@ export class SimRunner {
       } catch (err) {
         console.error(`[sim] ${matchId} step failed:`, err.message);
       }
-      if (this.timers.has(matchId)) this.schedule(matchId);
-    }, ms);
+      if (this.timers.has(matchId)) this.schedule(matchId, nextDelay(ms, Date.now() - started));
+    }, delay ?? ms);
     this.timers.set(matchId, t);
   }
 

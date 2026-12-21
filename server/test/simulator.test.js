@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bowl, initialState, mulberry32 } from '../src/cricket/simulator.js';
 import { buildScorecard } from '../src/cricket/engine.js';
+import { nextDelay } from '../src/services/simRunner.js';
 
 test('simulator invariants over 5000 deliveries', () => {
   const overs = 5;
@@ -51,4 +52,10 @@ test('the same seed produces the same match', () => {
     return out;
   };
   assert.deepEqual(run(), run());
+});
+
+test('cadence: slow DB writes do not stretch the gap between balls', () => {
+  assert.equal(nextDelay(2500, 100), 2400);   // fast tick: wait the rest of the interval
+  assert.equal(nextDelay(2500, 1300), 1200);  // slow DB (far region): still one ball per 2.5 s
+  assert.equal(nextDelay(2500, 4000), 0);     // tick overran: bowl the next ball immediately
 });
