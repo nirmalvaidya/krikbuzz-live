@@ -72,7 +72,7 @@ Production-style: `npm run build && npm start`. Express serves the built client,
 
 ```bash
 createdb krikbuzz_test                       # or set TEST_DATABASE_URL
-npm test                                     # 29 tests: unit, contract, WebSocket, 2-instance Redis
+npm test                                     # 32 tests: unit, contract, WebSocket, 2-instance Redis
 node scripts/loadtest.mjs https://<your-app> 50 30   # 50 live WS clients for 30 s + reconnect check
 ```
 
