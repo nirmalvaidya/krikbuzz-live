@@ -56,6 +56,8 @@ export async function generateJSON({ kind, system, user, temperature = 0.4, maxT
   }
 }
 
+export const isReasoningModel = (model) => /gpt-oss|qwen3|deepseek-r1|\bo[134]\b/i.test(model || '');
+
 /** OpenAI-style /chat/completions (Groq, OpenRouter, ...), JSON mode. */
 async function openaiCompatible({ system, user, temperature, maxTokens, baseUrl, key, model }) {
   const res = await fetch(`${baseUrl.replace(/\/$/, '')}/chat/completions`, {
@@ -65,7 +67,10 @@ async function openaiCompatible({ system, user, temperature, maxTokens, baseUrl,
     body: JSON.stringify({
       model,
       temperature,
-      max_tokens: maxTokens,
+      // Reasoning models (e.g. openai/gpt-oss-*) spend tokens "thinking" before answering; those
+      // tokens count against the limit, so give them room and keep the thinking short.
+      max_tokens: isReasoningModel(model) ? Math.max(maxTokens, 1024) : maxTokens,
+      ...(isReasoningModel(model) ? { reasoning_effort: 'low' } : {}),
       response_format: { type: 'json_object' },
       messages: [
         // JSON mode requires the word "JSON" in the prompt; our system prompts already ask for JSON.
