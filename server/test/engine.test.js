@@ -81,3 +81,23 @@ test('oversText', () => {
   assert.equal(oversText(13), '2.1');
   assert.equal(oversText(60), '10.0');
 });
+
+test('no-ball hit for four: 5 to the total, 4 + 1 ball to the batter, 5 to the bowler, not a legal ball', () => {
+  seq = 0;
+  const card = buildScorecard([
+    ball({ runsBat: 1, ballInOver: 1 }),
+    ball({ legal: false, extraType: 'nb', extras: 1, runsBat: 4, ballInOver: 1 }),
+  ]);
+  const i = card.innings[0];
+  assert.equal(i.runs, 6);
+  assert.equal(i.legalBalls, 1);
+  assert.equal(i.overs, '0.1');
+  assert.equal(i.fours, 1);
+  assert.equal(i.extras.nb, 1);
+  const bat = i.batting.find((b) => b.name === 'Bat1');
+  assert.equal(bat.runs, 5);
+  assert.equal(bat.balls, 2);
+  assert.equal(bat.fours, 1);
+  assert.equal(i.bowling[0].runs, 6);
+  assert.equal(i.bowling[0].noBalls, 1);
+});
