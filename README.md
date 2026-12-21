@@ -2,15 +2,13 @@
 
 A real-time cricket match centre: live scoreboard, ball-by-ball feed with AI commentary, over-by-over predictions with a live leaderboard, moderated fan chat, and "Ask the match" answers grounded only in stored data.
 
-- **Live link:** `https://<your-app>.onrender.com` (always-live demo match: `/match/demo`)
+- **Live link:** https://krikbuzz-live-uslb.onrender.com (always-live demo match: [/match/demo](https://krikbuzz-live-uslb.onrender.com/match/demo))
 - **Architecture, data model, trade-offs:** [ARCHITECTURE.md](ARCHITECTURE.md)
 
 ## Test logins
 
-| Role  | Email | Password |
-|-------|-------|----------|
-| admin | `<ADMIN_EMAIL you set on Render>` | `<ADMIN_PASSWORD>` |
-| fan   | `<DEMO_FAN_EMAIL>` | `<DEMO_FAN_PASSWORD>` |
+| admin | `admin@krikbuzz.dev` | `your-real-admin-password` |
+| fan   | `fan@krikbuzz.dev`   | `your-real-fan-password`   |
 
 Anyone can also sign up as a fan. Admin accounts can only be created via env vars; `POST /api/auth/signup` always creates a `fan`, even if the body says `"role": "admin"`.
 
