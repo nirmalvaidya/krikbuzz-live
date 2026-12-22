@@ -7,7 +7,7 @@ export default function Leaderboard({ data }) {
   const meInTop = data.me && rows.some((r) => r.userId === data.me.userId);
   return (
     <section aria-labelledby="lb-title">
-      <h2 id="lb-title" className="sec-title">Prediction leaderboard <span className="muted small">· {data.players} players</span></h2>
+      <h2 id="lb-title" className="sec-title">Prediction leaderboard <span className="muted small">{data.players} players</span></h2>
       <div className="table-wrap">
         <table className="lb">
           <thead><tr><th scope="col">#</th><th scope="col">Fan</th><th scope="col">Points</th><th scope="col">Exact</th><th scope="col">Picks</th></tr></thead>

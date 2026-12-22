@@ -10,7 +10,20 @@ import Ask from './Ask.jsx';
 import Leaderboard from './Leaderboard.jsx';
 import AdminPanel from './AdminPanel.jsx';
 
-const TABS = [
+/** True on wide screens, where chat gets its own column instead of a tab. */
+function useWide(query = '(min-width: 1024px)') {
+  const [wide, setWide] = useState(() => window.matchMedia?.(query).matches ?? false);
+  useEffect(() => {
+    const mq = window.matchMedia?.(query);
+    if (!mq) return undefined;
+    const on = (e) => setWide(e.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, [query]);
+  return wide;
+}
+
+const ALL_TABS = [
   { id: 'live', label: 'Live' },
   { id: 'card', label: 'Scorecard' },
   { id: 'predict', label: 'Predict' },
@@ -22,7 +35,11 @@ const TABS = [
 export default function MatchPage({ matchId }) {
   const { state, refreshScorecard, refreshLeaderboard } = useMatch(matchId);
   const { user } = useAuth();
-  const [tab, setTab] = useState(() => (location.hash.slice(1) && TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'live'));
+  const wide = useWide();
+  const TABS = wide ? ALL_TABS.filter((t) => t.id !== 'chat') : ALL_TABS;
+  const [tab, setTab] = useState(() => (location.hash.slice(1) && ALL_TABS.some((t) => t.id === location.hash.slice(1)) ? location.hash.slice(1) : 'live'));
+  // Chat tab disappears on wide screens (it's in the side column): fall back to Live.
+  useEffect(() => { if (wide && tab === 'chat') setTab('live'); }, [wide, tab]);
   const tabRefs = useRef({});
 
   useEffect(() => { history.replaceState(null, '', `#${tab}`); }, [tab]);
@@ -54,6 +71,7 @@ export default function MatchPage({ matchId }) {
 
   return (
     <div className="match">
+      <div className="match-main">
       <Scoreboard state={state} />
       <Announcer event={state.lastEvent} score={state.score} />
       <div role="tablist" aria-label="Match sections" className="tabs" onKeyDown={onKey}>
@@ -79,6 +97,13 @@ export default function MatchPage({ matchId }) {
         {tab === 'ask' && <Ask matchId={matchId} />}
         {tab === 'board' && <Leaderboard data={state.leaderboard} />}
       </section>
+      </div>
+      {wide && (
+        <aside className="match-side" aria-labelledby="side-chat-title">
+          <h2 id="side-chat-title" className="side-title">Fan chat</h2>
+          <Chat matchId={matchId} messages={state.chat} />
+        </aside>
+      )}
     </div>
   );
 }
@@ -101,8 +126,8 @@ function Summaries({ summaries }) {
   const s = summaries[0];
   return (
     <article className="card summary" aria-labelledby="sum-title">
-      <h2 id="sum-title">Innings {s.innings} summary <span className="muted small">· game {s.game}</span>
-        <span className={`src ${s.source}`}>{s.source === 'ai' ? 'AI · fact-checked' : 'From scorecard'}</span></h2>
+      <h2 id="sum-title">Innings {s.innings} summary, game {s.game}
+        <span className={`src ${s.source}`}>{s.source === 'ai' ? 'AI, fact-checked' : 'From the scorecard'}</span></h2>
       <p>{s.summary}</p>
       <ol className="highlights">{(s.highlights || []).map((h, i) => <li key={i}>{h}</li>)}</ol>
     </article>

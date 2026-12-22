@@ -31,7 +31,7 @@ export default function Home() {
           <li key={m.id}>
             <Link to={`/match/${m.id}`} className="match-card">
               <div className="match-card-head">
-                {m.live && <span className="live-dot" aria-label="Live">LIVE</span>}
+                {m.live && <span className="live-dot" aria-label="Live">Live</span>}
                 <span className="muted small">Game {m.game ?? '–'}</span>
               </div>
               <div className="match-card-title">{m.teamA} <span className="vs">vs</span> {m.teamB}</div>

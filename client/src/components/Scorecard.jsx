@@ -23,7 +23,7 @@ export default function Scorecard({ card }) {
               </tbody>
             </table>
           </div>
-          <p className="small muted">Extras {inn.extras.total} (wd {inn.extras.wd}, nb {inn.extras.nb}, b {inn.extras.b}, lb {inn.extras.lb}) · Run rate {inn.runRate.toFixed(2)}</p>
+          <p className="small muted">Extras {inn.extras.total} (wd {inn.extras.wd}, nb {inn.extras.nb}, b {inn.extras.b}, lb {inn.extras.lb}). Run rate {inn.runRate.toFixed(2)}.</p>
           <div className="table-wrap">
             <table>
               <caption className="sr-only">Bowling, {inn.bowlingTeam}</caption>

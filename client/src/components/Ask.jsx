@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { api } from '../api.js';
 
 const SUGGESTIONS = ['Who is the top scorer?', 'Best bowler so far?', 'What is the required run rate?', 'Who is batting now?', 'Last wicket?'];
-const SOURCE = { rules: 'From the scorecard', ai: 'AI · fact-checked', refusal: "Can't answer from match data" };
+const SOURCE = { rules: 'From the scorecard', ai: 'AI, fact-checked', refusal: "Not in the match data" };
 
 const Recognition = typeof window !== 'undefined' ? window.SpeechRecognition || window.webkitSpeechRecognition : null;
 
@@ -63,7 +63,7 @@ export default function Ask({ matchId }) {
           <li key={it.id} className={`answer ${it.source}`}>
             <p className="a-q">{it.q}</p>
             <p className="a-a">{it.answer}</p>
-            <p className="a-meta"><span className={`src ${it.source}`}>{SOURCE[it.source] || it.source}</span> · {it.basis}</p>
+            <p className="a-meta"><span className={`src ${it.source}`}>{SOURCE[it.source] || it.source}</span><span>{it.basis}</span></p>
           </li>
         ))}
       </ol>

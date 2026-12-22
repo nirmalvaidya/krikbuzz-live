@@ -80,7 +80,7 @@ export default function Predict({ matchId, state }) {
         <ul className="pred-list">
           {mine.list.map((p) => (
             <li key={p.id}>
-              <span>G{p.game} · Inn {p.innings} · Over {p.over}</span>
+              <span>Game {p.game}, innings {p.innings}, over {p.over}</span>
               <span className="pick">{p.bucket}</span>
               <span className={`pts ${p.status}`}>
                 {p.status === 'open' ? 'pending' : p.status === 'void' ? 'void' : `${p.points} pts (${p.actualRuns} runs)`}
