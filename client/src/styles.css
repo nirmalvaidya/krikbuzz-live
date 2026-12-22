@@ -313,3 +313,56 @@ tr.at-crease th { color: var(--pitch); }
   .sb-score .runs { font-size: 5rem; }
   .sb-score .sep, .sb-score .wkts { font-size: 3.4rem; }
 }
+
+/* ---------- motion: only in answer to something happening in the match ---------- */
+/* Score digits bump when they change. */
+.sb-score .bump { display: inline-block; animation: bump .45s cubic-bezier(.2,.9,.3,1.4); }
+@keyframes bump { 0% { transform: translateY(6px) scale(.92); opacity: .4; } 100% { transform: none; opacity: 1; } }
+
+/* Four / six / wicket: a broadcast-style call that sweeps across the scorebug. */
+.sb-flash {
+  position: absolute; z-index: 2; right: 18px; top: 50%;
+  font: 700 2.6rem/1 var(--cond); letter-spacing: .02em; padding: 6px 18px; border-radius: var(--radius);
+  color: #fff; pointer-events: none;
+  animation: flash-in 1.8s cubic-bezier(.2,.8,.2,1) forwards;
+}
+.sb-flash.four { background: var(--boundary); }
+.sb-flash.six { background: var(--pitch); }
+.sb-flash.wicket { background: var(--ball); }
+@keyframes flash-in {
+  0% { transform: translate(40px, -50%) skewX(-12deg); opacity: 0; }
+  14% { transform: translate(0, -50%) skewX(-12deg); opacity: 1; }
+  80% { transform: translate(0, -50%) skewX(-12deg); opacity: 1; }
+  100% { transform: translate(-30px, -50%) skewX(-12deg); opacity: 0; }
+}
+.scorebug.flash-wicket::before { background: var(--ball); }
+.scorebug.flash-four::before { background: var(--boundary); }
+.scorebug::before { transition: background .3s; }
+
+/* New ball in this over pops in; newest feed row slides in. */
+.this-over li:last-child { animation: pop .35s cubic-bezier(.2,.9,.3,1.5); }
+@keyframes pop { 0% { transform: scale(.4); opacity: 0; } 100% { transform: none; opacity: 1; } }
+.ball.fresh { animation: slide-in .4s ease-out; }
+@keyframes slide-in { 0% { transform: translateY(-8px); opacity: 0; background: var(--pitch-soft); } 100% { transform: none; opacity: 1; } }
+
+/* Loading: scoreboard-shaped placeholder with a bowled ball crossing it. */
+.sb-loading { min-height: 200px; display: grid; gap: 18px; align-content: start; }
+.sb-loading .bar { display: block; height: 14px; border-radius: 4px; background: var(--bug-2); animation: pulse 1.4s infinite; }
+.sb-loading .bar.tall { height: 46px; }
+.w12 { width: 12%; } .w20 { width: 20%; } .w30 { width: 30%; } .w40 { width: 40%; }
+.sb-loading .sb-main { position: relative; height: 56px; align-items: center; }
+.loading-ball {
+  position: absolute; left: 0; top: 50%; width: 16px; height: 16px; margin-top: -8px; border-radius: 50%;
+  background: var(--ball); box-shadow: inset -3px -3px 0 rgba(0,0,0,.25);
+  animation: bowl 1.3s cubic-bezier(.45,.05,.55,.95) infinite;
+}
+@keyframes bowl {
+  0% { left: 25%; transform: translateY(-18px) rotate(0); }
+  45% { transform: translateY(14px) rotate(220deg); }
+  100% { left: calc(100% - 16px); transform: translateY(-10px) rotate(480deg); }
+}
+.loading-note { margin: 12px 2px; color: var(--ink-3); font-size: .92rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb-flash { animation: none; transform: translateY(-50%) skewX(-12deg); }
+}

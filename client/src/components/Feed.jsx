@@ -14,7 +14,7 @@ export default function Feed({ state }) {
           const c = commentary[b.seq];
           const overEnd = i > 0 && feed[i - 1] && (feed[i - 1].over !== b.over || feed[i - 1].innings !== b.innings);
           return (
-            <li key={b.seq} className={`ball ${b.isWicket ? 'is-w' : ''} ${overEnd ? 'over-break' : ''}`}>
+            <li key={b.seq} className={`ball ${b.isWicket ? 'is-w' : ''} ${overEnd ? 'over-break' : ''} ${i === 0 && !b.replay ? 'fresh' : ''}`}>
               <span className="ball-over" aria-label={`Over ${label(b)}`}>{label(b)}</span>
               <span className={chipClass(b)} aria-label={describe(b)}>{chip(b)}</span>
               <div className="ball-body">

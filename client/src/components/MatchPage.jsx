@@ -51,9 +51,7 @@ export default function MatchPage({ matchId }) {
   }, [tab, state.lastSeq, refreshScorecard]);
   useEffect(() => { if (tab === 'board') refreshLeaderboard(); }, [tab, refreshLeaderboard, user]);
 
-  if (state.status === 'loading') {
-    return <div aria-busy="true" aria-label="Loading match"><div className="skeleton score-skel" /><div className="skeleton tall" /><div className="skeleton tall" /></div>;
-  }
+  if (state.status === 'loading') return <LoadingMatch />;
   if (state.status === 'error' && !state.match) {
     return <div className="state error" role="alert"><p>{state.error}</p><button className="btn" onClick={() => location.reload()}>Try again</button></div>;
   }
@@ -104,6 +102,23 @@ export default function MatchPage({ matchId }) {
           <Chat matchId={matchId} messages={state.chat} />
         </aside>
       )}
+    </div>
+  );
+}
+
+/** Scoreboard-shaped placeholder. After a few seconds, explain the wait (free hosting wakes up slowly). */
+function LoadingMatch() {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSlow(true), 2500); return () => clearTimeout(t); }, []);
+  return (
+    <div className="loading-match" aria-busy="true">
+      <div className="scorebug sb-loading">
+        <div className="sb-head"><span className="bar w40" /><span className="bar w12" /></div>
+        <div className="sb-main"><span className="bar w20 tall" /><span className="loading-ball" aria-hidden="true" /></div>
+        <span className="bar w30" />
+      </div>
+      <p className="loading-note" role="status">{slow ? 'Waking up the match server. This can take a few seconds after a quiet spell.' : 'Loading the match'}</p>
+      <div className="skeleton tall" /><div className="skeleton tall" />
     </div>
   );
 }

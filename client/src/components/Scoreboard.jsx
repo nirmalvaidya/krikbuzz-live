@@ -1,4 +1,19 @@
+import { useEffect, useRef, useState } from 'react';
 import WicketAlerts from './WicketAlerts.jsx';
+
+/** Big moments get a short on-screen call, like a broadcast graphic. Replayed balls don't. */
+function useEventFlash(event) {
+  const [flash, setFlash] = useState(null);
+  useEffect(() => {
+    if (!event || event.replay) return undefined;
+    const kind = event.isWicket ? 'wicket' : event.runsBat === 6 ? 'six' : event.runsBat === 4 ? 'four' : null;
+    if (!kind) return undefined;
+    setFlash({ kind, seq: event.seq, text: { wicket: 'Wicket', six: 'Six', four: 'Four' }[kind] });
+    const t = setTimeout(() => setFlash(null), 1800);
+    return () => clearTimeout(t);
+  }, [event]);
+  return flash;
+}
 
 const STATUS = {
   connecting: { label: 'Connecting', cls: 'warn' },
@@ -24,9 +39,17 @@ export default function Scoreboard({ state }) {
   const batters = sameInnings ? inn.atCrease.map((n) => inn.batting.find((b) => b.name === n)).filter(Boolean) : [];
   const bowler = sameInnings && inn.currentBowler ? inn.bowling.find((b) => b.name === inn.currentBowler) : null;
   const ballsLeft = Math.max(0, (scorecard?.oversPerInnings ?? 0) * 6 - (score?.legalBalls ?? 0));
+  const flash = useEventFlash(state.lastEvent);
+  // Re-key the numbers when they change so the "bump" animation replays on every run / wicket.
+  const prev = useRef(null);
+  const runsKey = score ? `${score.innings}-${score.runs}` : 'none';
+  const wktsKey = score ? `${score.innings}-${score.wickets}` : 'none';
+  const first = prev.current === null;
+  useEffect(() => { prev.current = runsKey; }, [runsKey]);
 
   return (
-    <section className="scorebug" aria-labelledby="score-title">
+    <section className={`scorebug ${flash ? `flash-${flash.kind}` : ''}`} aria-labelledby="score-title">
+      {flash && <div key={flash.seq} className={`sb-flash ${flash.kind}`} aria-hidden="true">{flash.text}</div>}
       <div className="sb-head">
         <h1 id="score-title" className="sb-fixture">{match?.teamA} <span>v</span> {match?.teamB}</h1>
         <span className={`conn ${st.cls}`} role="status">
@@ -42,7 +65,7 @@ export default function Scoreboard({ state }) {
               <span className="sb-team">{score.battingTeam}</span>
             </div>
             <p className="sb-score" aria-label={`${score.runs} runs for ${score.wickets} wickets in ${score.overs} overs`}>
-              <span className="runs">{score.runs}</span><span className="sep">/</span><span className="wkts">{score.wickets}</span>
+              <span key={runsKey} className={`runs ${first ? '' : 'bump'}`}>{score.runs}</span><span className="sep">/</span><span key={wktsKey} className={`wkts ${first ? '' : 'bump'}`}>{score.wickets}</span>
               <span className="ov">{score.overs} ov</span>
             </p>
           </div>
