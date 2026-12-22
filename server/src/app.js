@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import compression from 'compression';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -16,6 +17,7 @@ export function createApp({ bus, hub, sim }) {
   const app = express();
   app.set('trust proxy', 1); // behind Render's proxy: req.ip = real client IP
   app.disable('x-powered-by');
+  app.use(compression()); // gzip API JSON and the JS/CSS bundle
   app.use(cors({ origin: config.corsOrigin === '*' ? true : config.corsOrigin.split(',') }));
   app.use(express.json({ limit: '16kb' }));
   app.use(activityMiddleware);
@@ -48,6 +50,8 @@ export function createApp({ bus, hub, sim }) {
   if (existsSync(CLIENT_DIST)) {
     app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h', setHeaders: (res, p) => {
       if (p.endsWith('sw.js') || p.endsWith('index.html')) res.set('Cache-Control', 'no-cache');
+      // Vite puts a content hash in every file name under /assets, so they can be cached forever.
+      else if (/[\\/]assets[\\/]/.test(p)) res.set('Cache-Control', 'public, max-age=31536000, immutable');
     } }));
     app.get(/^\/(?!api\/|ws).*/, (_req, res) => {
       res.set('Cache-Control', 'no-cache');

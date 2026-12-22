@@ -61,6 +61,8 @@ function reducer(state, a) {
       return { ...state, chat: [...state.chat, a.message].slice(-200) };
     case 'leaderboard': return { ...state, leaderboard: { ...state.leaderboard, ...a.data } };
     case 'summary': return { ...state, summaries: [a.summary, ...state.summaries.filter((s) => !(s.game === a.summary.game && s.innings === a.summary.innings))].slice(0, 4) };
+    case 'chatList': return { ...state, chat: a.messages };
+    case 'summaries': return { ...state, summaries: a.summaries };
     case 'scorecard': return { ...state, scorecard: a.scorecard, game: a.game ?? state.game };
     case 'overScored': return { ...state, lastOverScored: a.data };
     default: return state;
@@ -138,25 +140,24 @@ export function useMatch(matchId) {
     let cancelled = false;
     (async () => {
       try {
-        const [d, chat, lb, sums] = await Promise.all([
-          api(`/api/matches/${matchId}`),
-          api(`/api/matches/${matchId}/chat`).catch(() => ({ messages: [] })),
-          api(`/api/matches/${matchId}/leaderboard`).catch(() => ({ leaderboard: [], players: 0 })),
-          api(`/api/matches/${matchId}/summaries`).catch(() => ({ summaries: [] })),
-        ]);
-        // Recent balls for the feed, then the socket continues from the last one.
-        const from = Math.max(0, d.match.lastSeq - 60);
-        const { balls } = await api(`/api/matches/${matchId}/balls?since=${from}`);
+        // ONE request paints the first screen: score, scorecard and the latest balls.
+        const d = await api(`/api/matches/${matchId}`);
         if (cancelled) return;
+        const balls = d.recentBalls || [];
+        const from = balls.length ? balls[0].seq - 1 : d.match.lastSeq;
         try { localStorage.setItem(lsKey(matchId), JSON.stringify(d)); } catch { /* ignore */ }
         dispatch({ type: 'loaded', payload: {
-          match: d.match, game: d.game, score: d.score, scorecard: d.scorecard, predictionOpen: d.predictionOpen,
-          chat: chat.messages, leaderboard: lb, summaries: sums.summaries, lastSeq: from,
+          match: d.match, game: d.game, score: d.score, scorecard: d.scorecard, predictionOpen: d.predictionOpen, lastSeq: from,
         } });
         dispatch({ type: 'balls', balls });
         lastSeqRef.current = balls.length ? balls[balls.length - 1].seq : from;
         dispatch({ type: 'status', status: 'connecting' });
-        connect();
+        connect(); // the socket replays anything newer than lastSeq
+
+        // Everything else loads in the background; the match is already on screen.
+        api(`/api/matches/${matchId}/chat`).then((c) => !cancelled && dispatch({ type: 'chatList', messages: c.messages })).catch(() => {});
+        api(`/api/matches/${matchId}/leaderboard`).then((lb) => !cancelled && dispatch({ type: 'leaderboard', data: lb })).catch(() => {});
+        api(`/api/matches/${matchId}/summaries`).then((s) => !cancelled && dispatch({ type: 'summaries', summaries: s.summaries })).catch(() => {});
       } catch (err) {
         if (cancelled) return;
         // Offline: show the last scorecard we saw (PWA bonus).

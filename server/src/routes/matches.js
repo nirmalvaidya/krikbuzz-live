@@ -29,11 +29,13 @@ export function matchesRouter({ bus, sim }) {
   r.get('/', ah(async (_req, res) => res.json({ matches: await listMatches() })));
 
   r.get('/:id', ah(async (req, res) => {
-    const { game, card } = await scorecard(req.params.id);
     const m = req.match;
+    const [{ game, card, balls }, predictionOpen] = await Promise.all([scorecard(m.id), predictionWindow(m.id)]);
     res.json({
       match: { id: m.id, title: m.title, teamA: m.team_a, teamB: m.team_b, lastSeq: m.last_seq, live: m.sim_running },
-      game, score: liveScore(card), scorecard: card, predictionOpen: await predictionWindow(m.id),
+      game, score: liveScore(card), scorecard: card, predictionOpen,
+      // The latest balls, so the first screen needs a single request.
+      recentBalls: (balls || []).slice(-40),
     });
   }));
 

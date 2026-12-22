@@ -2,6 +2,7 @@ import { query } from '../db.js';
 import { rowToBall, buildScorecard, liveScore } from '../cricket/engine.js';
 import { config } from '../config.js';
 import { DEMO_MATCH } from '../cricket/teams.js';
+import { getLive } from './liveCache.js';
 
 export async function ensureDemoMatch() {
   await query(
@@ -47,6 +48,9 @@ export async function gameBalls(matchId, game) {
 const cardCache = new Map(); // `${matchId}:${game}` -> { seq, value }
 
 export async function scorecard(matchId, game = null) {
+  // Fast path: the simulator's in-memory copy (updated on every ball, so never stale).
+  const mem = getLive(matchId);
+  if (mem && (game === null || game === mem.game)) return { game: mem.game, card: mem.card, balls: mem.balls };
   const seq = await lastSeq(matchId);
   const g = game ?? (await currentGame(matchId));
   if (g === null) return { game: null, card: buildScorecard([], { oversPerInnings: config.simulator.oversPerInnings }), balls: [] };

@@ -4,6 +4,7 @@ import { bowl, initialState } from '../cricket/simulator.js';
 import { rowToBall, buildScorecard, liveScore } from '../cricket/engine.js';
 import { gameBalls } from './matches.js';
 import { isIdle } from '../realtime/activity.js';
+import { setLive, clearLive } from './liveCache.js';
 
 /** Advisory-lock key shared by "insert a ball" and "place a prediction" for one match. */
 export const matchLockSql = "SELECT pg_advisory_xact_lock(hashtext('match:' || $1))";
@@ -104,6 +105,7 @@ export class SimRunner {
       ]);
     });
     this.cache.delete(matchId);
+    clearLive(matchId);
   }
 
   /** Bowl exactly one ball: persist it with the next simulator state, then publish. */
@@ -142,6 +144,7 @@ export class SimRunner {
     const score = liveScore(card);
     const startedOver = nextState.game === ball.game && nextState.innings === ball.innings && nextState.overNo === ball.over;
     const predictionOpen = openOverFor(nextState, startedOver, overs);
+    setLive(matchId, { game: ball.game, balls: cache.balls, card, predictionOpen, lastSeq: ball.seq });
 
     // Publish first. Everything else (commentary, scoring, push) happens after and never blocks.
     await this.bus.publish(matchId, { type: 'ball', ...ball, score, predictionOpen, serverTs: Date.now() });

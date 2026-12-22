@@ -3,6 +3,7 @@ import { config } from '../config.js';
 import { BUCKETS, bucketFor as bucketOf, pointsFor } from '../cricket/engine.js';
 import { matchLockSql, openOverFor } from './simRunner.js';
 import { HttpError } from '../http.js';
+import { getLive } from './liveCache.js';
 
 /**
  * Place a prediction. Runs under the same per-match advisory lock as ball inserts, so
@@ -114,6 +115,8 @@ export async function myPredictions(matchId, userId, limit = 20) {
 }
 
 export async function predictionWindow(matchId) {
+  const hit = getLive(matchId);
+  if (hit) return hit.predictionOpen;
   const { rows } = await query('SELECT sim_state FROM matches WHERE id = $1', [matchId]);
   const state = rows[0]?.sim_state;
   if (!state) return null;
