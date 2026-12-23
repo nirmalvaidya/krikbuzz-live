@@ -67,11 +67,10 @@ export default function Scoreboard({ state }) {
   return (
     <section className={`match-header ${flash ? `flash-${flash.kind}` : ''}`} aria-labelledby="score-title">
       <div className="mh-top">
-        <h1 id="score-title" className="mh-title">{match?.teamA} vs {match?.teamB}<span className="mh-format">{overs}-over match</span></h1>
+        <h1 id="score-title" className="mh-title">{match?.teamA} vs {match?.teamB}<span className="mh-format">{overs}‑over match</span></h1>
         <span className={`conn ${st.cls}`} role="status">{st.cls === 'live' && <span className="pulse" aria-hidden="true" />}{st.label}</span>
       </div>
 
-      {flash && <div key={flash.seq} className={`mh-flash ${flash.kind}`} aria-hidden="true">{flash.text}</div>}
 
       <ul className="mh-teams" aria-label="Scores">
         {teams.map((team) => {
@@ -90,7 +89,10 @@ export default function Scoreboard({ state }) {
         })}
       </ul>
 
-      {statusLine}
+      <div className="mh-statusrow">
+        {statusLine}
+        {flash && <span key={flash.seq} className={`mh-flash ${flash.kind}`} aria-hidden="true">{flash.text}</span>}
+      </div>
 
       {score && !score.result && (
         <dl className="mh-rates">

@@ -64,6 +64,16 @@ export async function scorecard(matchId, game = null) {
   return value;
 }
 
+/** Batters at the crease and the current bowler, for the home page's featured card. */
+function playersNow(card) {
+  const inn = card.innings[card.innings.length - 1];
+  if (!inn || card.result) return null;
+  const batters = inn.atCrease.map((n) => inn.batting.find((b) => b.name === n)).filter(Boolean)
+    .map(({ name, runs, balls }) => ({ name, runs, balls }));
+  const bw = inn.currentBowler ? inn.bowling.find((b) => b.name === inn.currentBowler) : null;
+  return { batters, bowler: bw ? { name: bw.name, wickets: bw.wickets, runs: bw.runs, overs: bw.overs } : null };
+}
+
 export async function listMatches() {
   const { rows } = await query('SELECT id, title, team_a, team_b, last_seq, sim_running FROM matches ORDER BY created_at ASC');
   const out = [];
@@ -74,6 +84,7 @@ export async function listMatches() {
       lastSeq: m.last_seq, live: m.sim_running, game, score: liveScore(card),
       innings: card.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs })),
       oversPerInnings: card.oversPerInnings,
+      players: playersNow(card),
     });
   }
   return out;
