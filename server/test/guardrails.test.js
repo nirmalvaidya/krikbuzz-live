@@ -46,7 +46,7 @@ test('ask rules: unknown players are refused, never guessed', () => {
   assert.match(ruleAnswer('How many runs did Virat Kohli score?', facts).answer, /no player called "Virat Kohli"/);
   assert.match(ruleAnswer('how many runs did dhoni score', facts).answer, /no player called "dhoni"/);
   assert.match(ruleAnswer('Who is the top scorer?', facts).answer, /Arjun Rao .* 8 off 5/);
-  assert.match(ruleAnswer('How is Rao doing?', facts).answer, /Arjun Rao in game 1: 8 off 5/);
+  assert.match(ruleAnswer('How is Rao doing?', facts).answer, /Arjun Rao in this match: 8 off 5/);
   assert.match(ruleAnswer('what is the required run rate', facts).answer, /no target yet/);
 });
 

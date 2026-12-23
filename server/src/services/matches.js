@@ -72,6 +72,8 @@ export async function listMatches() {
     out.push({
       id: m.id, title: m.title, teamA: m.team_a, teamB: m.team_b,
       lastSeq: m.last_seq, live: m.sim_running, game, score: liveScore(card),
+      innings: card.innings.map((i) => ({ team: i.battingTeam, runs: i.runs, wickets: i.wickets, overs: i.overs })),
+      oversPerInnings: card.oversPerInnings,
     });
   }
   return out;

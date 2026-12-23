@@ -121,13 +121,13 @@ export function ruleAnswer(question, f) {
     const max = Math.max(...bats.map((b) => b.runs));
     const top = bats.filter((b) => b.runs === max);
     const desc = top.map((b) => `${b.name} (${b.team}) with ${b.runs} off ${b.balls} balls`).join(' and ');
-    return { answer: `Top scorer in game ${f.game}: ${desc}.` };
+    return { answer: `Top scorer in this match: ${desc}.` };
   }
   if (has(q, 'best bowler', 'most wickets', 'best figures', 'top wicket', 'leading wicket', 'best bowling')) {
     const bowl = allBowling(f);
     const sorted = [...bowl].sort((a, b) => b.wickets - a.wickets || a.runs - b.runs);
     const b = sorted[0];
-    return { answer: `Best bowling in game ${f.game}: ${b.name} (${b.team}), ${b.wickets}/${b.runs} in ${b.overs} overs (economy ${b.economy}).` };
+    return { answer: `Best bowling in this match: ${b.name} (${b.team}), ${b.wickets}/${b.runs} in ${b.overs} overs (economy ${b.economy}).` };
   }
   if (player) {
     const bat = allBatting(f).find((b) => b.name === player);
@@ -135,10 +135,10 @@ export function ruleAnswer(question, f) {
     const parts = [];
     if (bat) parts.push(`${bat.runs} off ${bat.balls} balls (${plural(bat.fours, 'four')}, ${plural(bat.sixes, 'six')}, strike rate ${bat.strikeRate}), ${bat.howOut}`);
     if (bowl) parts.push(`bowling ${bowl.wickets}/${bowl.runs} in ${bowl.overs} overs (economy ${bowl.economy})`);
-    return { answer: `${player} in game ${f.game}: ${parts.join('; ')}.` };
+    return { answer: `${player} in this match: ${parts.join('; ')}.` };
   }
   if (has(q, 'required run rate', 'required rate', 'rrr', 'need', 'target', 'to win', 'chase', 'chasing')) {
-    if (f.result) return { answer: `Game ${f.game} is over: ${f.result}.` };
+    if (f.result) return { answer: `This match is over: ${f.result}.` };
     if (!f.target) return { answer: `There is no target yet: ${cur(f).battingTeam} are batting first, ${cur(f).score} after ${cur(f).overs} overs.` };
     return { answer: `Target ${f.target}. ${cur(f).battingTeam} need ${f.runsNeeded} off ${f.ballsLeft} balls, required run rate ${f.requiredRunRate} (current ${cur(f).runRate}).` };
   }
@@ -152,13 +152,13 @@ export function ruleAnswer(question, f) {
     return { answer: `Last wicket: ${w.batter} (${w.team}), wicket ${w.wicket} at ${w.runs} runs in ${w.over} overs.` };
   }
   if (has(q, 'who is batting', "who's batting", 'at the crease', 'batting now', 'on strike')) {
-    if (f.result) return { answer: `Game ${f.game} has finished: ${f.result}.` };
+    if (f.result) return { answer: `This match has finished: ${f.result}.` };
     const c = cur(f);
     const lines = c.atCrease.map((n) => { const b = c.batting.find((x) => x.name === n); return `${n} ${b.runs} (${b.balls})`; });
     return { answer: `At the crease for ${c.battingTeam}: ${lines.join(' and ')}.` };
   }
   if (has(q, 'who is bowling', "who's bowling", 'bowling now', 'current bowler')) {
-    if (!f.currentBowler) return { answer: `Game ${f.game} has finished: ${f.result}.` };
+    if (!f.currentBowler) return { answer: `This match has finished: ${f.result}.` };
     const b = cur(f).bowling.find((x) => x.name === f.currentBowler);
     return { answer: `${f.currentBowler} is bowling: ${b.wickets}/${b.runs} in ${b.overs} overs.` };
   }
@@ -167,7 +167,7 @@ export function ruleAnswer(question, f) {
     return { answer: `${c.battingTeam}'s run rate is ${c.runRate} (${c.score} in ${c.overs} overs)${f.requiredRunRate !== null ? `; required rate ${f.requiredRunRate}` : ''}.` };
   }
   if (has(q, 'who won', 'result', 'winner')) {
-    return { answer: f.result ? `Game ${f.game}: ${f.result}.` : `Game ${f.game} is still in progress. ${scoreLine(f)}` };
+    return { answer: f.result ? `${f.result}.` : `The match is still in progress. ${scoreLine(f)}` };
   }
   if (has(q, 'wickets')) return { answer: f.innings.map((i) => `${i.battingTeam} have lost ${plural(i.wickets, 'wicket')}`).join(', ') + '.' };
   if (has(q, 'score', 'how many runs', 'total', "what's happening", 'status', 'update')) return { answer: scoreLine(f) };
@@ -188,7 +188,7 @@ Reply JSON: {"answerable": true|false, "answer": "..."}`;
 export async function askMatch(matchId, question) {
   const q = String(question || '').trim();
   const f = await buildFacts(matchId);
-  const basis = f.game ? `Game ${f.game}, data up to ball #${f.lastBallSeq}` : 'No balls yet';
+  const basis = f.game ? `Based on data up to ball #${f.lastBallSeq}` : 'No balls yet';
 
   if (OUT_OF_SCOPE.some((re) => re.test(q.toLowerCase()))) {
     return { answer: `${REFUSAL} ${HINT}`, source: 'refusal', basis };

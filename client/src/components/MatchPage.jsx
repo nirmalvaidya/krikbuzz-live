@@ -24,7 +24,7 @@ function useWide(query = '(min-width: 1024px)') {
 }
 
 const ALL_TABS = [
-  { id: 'live', label: 'Live' },
+  { id: 'live', label: 'Commentary' },
   { id: 'card', label: 'Scorecard' },
   { id: 'predict', label: 'Predict' },
   { id: 'chat', label: 'Chat' },
@@ -85,7 +85,7 @@ export default function MatchPage({ matchId }) {
         {tab === 'live' && (
           <>
             {user?.role === 'admin' && <AdminPanel matchId={matchId} />}
-            <Summaries summaries={state.summaries} />
+            <Summaries summaries={state.summaries} game={state.game} />
             <Feed state={state} />
           </>
         )}
@@ -136,12 +136,12 @@ function Announcer({ event, score }) {
   return <div className="sr-only" aria-live="polite" aria-atomic="true">{msg}</div>;
 }
 
-function Summaries({ summaries }) {
+function Summaries({ summaries, game }) {
   if (!summaries?.length) return null;
   const s = summaries[0];
   return (
     <article className="card summary" aria-labelledby="sum-title">
-      <h2 id="sum-title">Innings {s.innings} summary, game {s.game}
+      <h2 id="sum-title">{s.innings === 1 ? 'First' : 'Second'} innings summary{s.game !== game ? ' (previous match)' : ''}
         <span className={`src ${s.source}`}>{s.source === 'ai' ? 'AI, fact-checked' : 'From the scorecard'}</span></h2>
       <p>{s.summary}</p>
       <ol className="highlights">{(s.highlights || []).map((h, i) => <li key={i}>{h}</li>)}</ol>
